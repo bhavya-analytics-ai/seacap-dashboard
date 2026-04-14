@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SeaCap Deal Agent</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a1e1c;
+      --surface:   #0f2825;
+      --surface2:  #163330;
+      --border:    #1e4440;
+      --accent:    #2e7d6e;
+      --accent-h:  #3a9c8a;
+      --text:      #e8f0ee;
+      --text-dim:  #7a9e99;
+      --text-muted:#3d6660;
+      --user-bg:   #1a4a42;
+      --chip-bg:   #0f2825;
+      --radius:    14px;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 24px;
+      overflow: hidden;
+    }
+
+    /* ── WIDGET LAUNCHER ── */
+    #launcher {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      width: 56px; height: 56px;
+      background: var(--accent);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(46,125,110,.4);
+      transition: transform .2s, background .2s;
+      z-index: 1000;
+    }
+    #launcher:hover { background: var(--accent-h); transform: scale(1.08); }
+    #launcher svg { width: 26px; height: 26px; fill: #fff; }
+
+    /* ── CHAT WINDOW ── */
+    #window {
+      position: fixed;
+      bottom: 92px; right: 24px;
+      width: 400px;
+      height: 580px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      display: flex; flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
+      overflow: hidden;
+      transition: all .3s cubic-bezier(.4,0,.2,1);
+      z-index: 999;
+      opacity: 0; pointer-events: none; transform: translateY(16px) scale(.97);
+    }
+    #window.open {
+      opacity: 1; pointer-events: all; transform: translateY(0) scale(1);
+    }
+    #window.maximized {
+      bottom: 0; right: 0;
+      width: 100vw; height: 100vh;
+      border-radius: 0;
+      border: none;
+    }
+
+    /* ── HEADER ── */
+    .w-header {
+      padding: 16px 18px 14px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .w-logo {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .w-logo-icon {
+      width: 34px; height: 34px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 17px; font-weight: 600;
+      color: #fff; letter-spacing: -0.5px;
+    }
+    .w-logo-text { display: flex; flex-direction: column; }
+    .w-logo-text .name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 17px; font-weight: 600;
+      color: #fff; letter-spacing: 0.2px; line-height: 1.1;
+    }
+    .w-logo-text .sub {
+      font-size: 10px; color: var(--text-dim);
+      letter-spacing: 0.5px; text-transform: uppercase;
+    }
+    .w-status {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 11px; color: var(--text-dim);
+    }
+    .w-status .dot {
+      width: 7px; height: 7px; background: #22c55e;
+      border-radius: 50%; animation: glow 2s infinite;
+    }
+    @keyframes glow { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    .w-controls { display: flex; align-items: center; gap: 6px; }
+    .w-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text-dim);
+      cursor: pointer;
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s; font-size: 13px;
+    }
+    .w-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--accent); }
+
+    /* ── CHAT BODY ── */
+    #chat {
+      flex: 1; overflow-y: auto;
+      padding: 18px 16px;
+      display: flex; flex-direction: column; gap: 16px;
+      scroll-behavior: smooth;
+    }
+    #chat::-webkit-scrollbar { width: 3px; }
+    #chat::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── EMPTY STATE ── */
+    #empty {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 14px; text-align: center; padding: 32px 24px;
+    }
+    .empty-logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 42px; font-weight: 600;
+      color: var(--accent);
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+    .empty-logo span { color: var(--text-muted); font-size: 28px; }
+    #empty h2 { font-size: 16px; font-weight: 500; color: var(--text); }
+    #empty p { font-size: 13px; color: var(--text-dim); line-height: 1.6; max-width: 280px; }
+    .suggestions {
+      display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-top: 4px;
+    }
+    .suggestion {
+      padding: 7px 13px;
+      background: var(--chip-bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 12px; color: var(--text-dim);
+      cursor: pointer; transition: all .15s;
+    }
+    .suggestion:hover { border-color: var(--accent); color: var(--text); background: var(--surface2); }
+
+    /* ── MESSAGES ── */
+    .msg { display: flex; flex-direction: column; max-width: 88%; }
+    .msg.user  { align-self: flex-end;  align-items: flex-end; }
+    .msg.agent { align-self: flex-start; align-items: flex-start; }
+
+    .bubble {
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      font-size: 13.5px; line-height: 1.65;
+      word-break: break-word;
+    }
+    .msg.user  .bubble {
+      background: var(--user-bg);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+      border: 1px solid #1f5a50;
+    }
+    .msg.agent .bubble {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    /* markdown inside bubbles */
+    .bubble strong { color: #fff; font-weight: 600; }
+    .bubble ul, .bubble ol { padding-left: 18px; margin: 6px 0; }
+    .bubble li { margin: 3px 0; }
+    .bubble h3 { font-size: 13px; font-weight: 600; color: #fff; margin: 8px 0 4px; }
+    .bubble p  { margin: 4px 0; }
+
+    .meta {
+      font-size: 10px; color: var(--text-muted);
+      margin-top: 5px;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .tag {
+      padding: 2px 7px; border-radius: 999px;
+      font-size: 9px; font-weight: 600;
+      letter-spacing: .4px; text-transform: uppercase;
+    }
+    .tag.agent  { background: #0d3d2e; color: #4ade80; }
+    .tag.direct { background: #0d2a3d; color: #60a5fa; }
+    .tag.error  { background: #3d0d0d; color: #f87171; }
+    .merchant-tag {
+      padding: 2px 7px; border-radius: 999px;
+      font-size: 9px; background: var(--surface);
+      color: var(--text-muted); border: 1px solid var(--border);
+    }
+    .speak-btn {
+      background: none; border: none; cursor: pointer;
+      font-size: 12px; color: var(--text-muted);
+      transition: color .15s; padding: 0;
+    }
+    .speak-btn:hover { color: var(--text-dim); }
+
+    /* download button */
+    .download-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-top: 8px;
+      padding: 7px 13px;
+      background: var(--accent);
+      border: none; border-radius: 8px;
+      color: #fff; font-size: 12px; font-weight: 500;
+      cursor: pointer; text-decoration: none;
+      transition: background .15s;
+    }
+    .download-btn:hover { background: var(--accent-h); }
+
+    /* follow-up chips */
+    .followups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+    .followup-chip {
+      padding: 5px 11px;
+      background: var(--chip-bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 11px; color: var(--text-dim);
+      cursor: pointer; transition: all .15s;
+    }
+    .followup-chip:hover { border-color: var(--accent); color: var(--text); background: var(--surface2); }
+
+    /* typing dots */
+    .typing .bubble {
+      display: flex; align-items: center; gap: 5px;
+      padding: 14px 16px;
+    }
+    .typing .dot {
+      width: 6px; height: 6px; background: var(--text-muted);
+      border-radius: 50%; animation: bounce 1.2s infinite;
+    }
+    .typing .dot:nth-child(2){animation-delay:.2s}
+    .typing .dot:nth-child(3){animation-delay:.4s}
+    @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-5px)} }
+
+    /* ── ATTACHMENT CHIPS ── */
+    #attachments {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding: 0 16px 6px;
+    }
+    .attach-chip {
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px 10px 4px 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 11px; color: var(--text-dim);
+    }
+    .attach-chip .remove {
+      cursor: pointer; color: var(--text-muted);
+      transition: color .15s; font-size: 13px; line-height: 1;
+    }
+    .attach-chip .remove:hover { color: #f87171; }
+
+    /* ── FOOTER ── */
+    .w-footer {
+      padding: 10px 12px 14px;
+      background: var(--surface2);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .input-row {
+      display: flex; gap: 7px; align-items: flex-end;
+    }
+    .input-actions {
+      display: flex; gap: 5px; align-items: flex-end;
+    }
+
+    textarea {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      color: var(--text);
+      font-size: 13px;
+      padding: 10px 13px;
+      resize: none; outline: none;
+      font-family: 'Inter', sans-serif;
+      line-height: 1.5; max-height: 100px;
+      transition: border-color .15s;
+    }
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--text-muted); }
+
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-dim);
+      cursor: pointer;
+      width: 38px; height: 38px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+      transition: all .15s;
+    }
+    .icon-btn:hover { background: var(--surface2); border-color: var(--accent); color: var(--text); }
+    .icon-btn.recording {
+      background: #3d0d0d; border-color: #dc2626; color: #f87171;
+      animation: micpulse 1s infinite;
+    }
+    @keyframes micpulse {
+      0%,100%{ box-shadow: 0 0 0 0 rgba(220,38,38,.4); }
+      50%     { box-shadow: 0 0 0 5px rgba(220,38,38,0); }
+    }
+
+    #sendBtn {
+      background: var(--accent);
+      border: none; border-radius: 10px;
+      color: #fff; cursor: pointer;
+      width: 38px; height: 38px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: background .15s;
+    }
+    #sendBtn:hover    { background: var(--accent-h); }
+    #sendBtn:disabled { background: var(--surface); color: var(--text-muted); cursor: not-allowed; }
+
+    #voiceStatus {
+      text-align: center; font-size: 11px;
+      color: var(--text-dim); padding: 5px 0 0;
+      min-height: 18px;
+    }
+    #voiceStatus span { color: var(--accent-h); font-weight: 500; }
+
+    #fileInput { display: none; }
+
+    /* ── PENDING PANEL ── */
+    #pendingBtn {
+      position: fixed; bottom: 92px; left: 24px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 999px; padding: 7px 14px;
+      font-size: 12px; font-weight: 600; color: var(--text-dim);
+      cursor: pointer; display: none; align-items: center; gap: 7px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.4);
+      transition: all .2s; z-index: 999;
+    }
+    #pendingBtn:hover { border-color: var(--accent); color: var(--text); }
+    #pendingBtn .badge {
+      background: #d97706; color: #fff;
+      border-radius: 999px; padding: 1px 7px; font-size: 10px;
+    }
+
+    #pendingPanel {
+      position: fixed; bottom: 136px; left: 24px;
+      width: 320px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+      display: none; flex-direction: column; gap: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5);
+      z-index: 998;
+    }
+    #pendingPanel.open { display: flex; }
+    #pendingPanel h4 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 15px; font-weight: 600; color: var(--text);
+      margin: 0; padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .pending-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px;
+    }
+    .pending-row .plabel {
+      font-size: 12px; color: var(--text-dim); flex: 1;
+    }
+    .pending-row .pcount {
+      font-size: 13px; font-weight: 600; color: #d97706; min-width: 32px; text-align: right;
+    }
+    .approve-btn {
+      padding: 5px 11px; border-radius: 8px;
+      background: var(--accent); border: none;
+      color: #fff; font-size: 11px; font-weight: 600;
+      cursor: pointer; transition: background .15s; white-space: nowrap;
+    }
+    .approve-btn:hover { background: var(--accent-h); }
+    .approve-btn:disabled { opacity: .4; cursor: default; }
+    #pendingRefresh {
+      font-size: 11px; color: var(--text-muted); cursor: pointer;
+      text-align: center; margin-top: 4px; transition: color .15s;
+    }
+    #pendingRefresh:hover { color: var(--text-dim); }
+
+    /* ── VOICE MODE INDICATOR ── */
+    #voiceBtn.active {
+      background: #1a0a2e; border-color: #7c3aed; color: #a78bfa;
+      animation: voicepulse 1.5s infinite;
+    }
+    @keyframes voicepulse {
+      0%,100%{ box-shadow: 0 0 0 0 rgba(124,58,237,.3); }
+      50%     { box-shadow: 0 0 0 7px rgba(124,58,237,0); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Pending leads button -->
+<div id="pendingBtn" onclick="togglePendingPanel()" title="Pending leads awaiting approval"></div>
+
+<!-- Pending panel -->
+<div id="pendingPanel">
+  <h4>Pending Leads — Approve to Promote</h4>
+  <div class="pending-row">
+    <span class="plabel">Pending 1 — Qualified</span>
+    <span class="pcount" id="pc1">—</span>
+    <button class="approve-btn" id="ab1" onclick="approvePending(1)">Approve</button>
+  </div>
+  <div class="pending-row">
+    <span class="plabel">Pending 2 — Needs Fixing</span>
+    <span class="pcount" id="pc2">—</span>
+    <button class="approve-btn" id="ab2" onclick="approvePending(2)">Approve</button>
+  </div>
+  <div class="pending-row">
+    <span class="plabel">Pending 3 — DNC</span>
+    <span class="pcount" id="pc3">—</span>
+    <button class="approve-btn" id="ab3" onclick="approvePending(3)">Approve</button>
+  </div>
+  <div class="pending-row">
+    <span class="plabel">Pending 4 — Funded</span>
+    <span class="pcount" id="pc4">—</span>
+    <button class="approve-btn" id="ab4" onclick="approvePending(4)">Approve</button>
+  </div>
+  <div id="pendingRefresh" onclick="loadPending()">↻ Refresh counts</div>
+</div>
+
+<!-- Launcher button -->
+<div id="launcher" onclick="toggleWindow()" title="SeaCap Deal Agent">
+  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+    <path d="M20 2H4C2.9 2 2 2.9 2 4v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/>
+  </svg>
+</div>
+
+<!-- Chat window -->
+<div id="window">
+
+  <!-- Header -->
+  <div class="w-header">
+    <div class="w-logo">
+      <div class="w-logo-icon">S</div>
+      <div class="w-logo-text">
+        <span class="name">Seacap</span>
+        <span class="sub">Deal Intelligence</span>
+      </div>
+    </div>
+    <div class="w-status">
+      <div class="dot"></div>
+      <span>Online</span>
+    </div>
+    <div class="w-controls">
+      <button class="w-btn" id="voiceBtn" onclick="toggleVoiceMode()" title="Voice Mode">🎙</button>
+      <button class="w-btn" id="maxBtn"   onclick="toggleMax()"       title="Maximize">⤢</button>
+      <button class="w-btn"               onclick="toggleWindow()"    title="Minimize">—</button>
+    </div>
+  </div>
+
+  <!-- Chat body -->
+  <div id="chat">
+    <div id="empty">
+      <div class="empty-logo">Seacap<span> |||</span></div>
+      <h2>Ask anything about a deal</h2>
+      <p>Factor rates, funders, pay issues, balances — type or speak.</p>
+      <div class="suggestions">
+        <div class="suggestion" onclick="prefill(this)">Factor rate on LE NAILS?</div>
+        <div class="suggestion" onclick="prefill(this)">Who's the funder?</div>
+        <div class="suggestion" onclick="prefill(this)">Any pay issues?</div>
+        <div class="suggestion" onclick="prefill(this)">Full deal summary</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Attachments -->
+  <div id="attachments"></div>
+
+  <!-- Footer -->
+  <div class="w-footer">
+    <div class="input-row">
+      <div class="input-actions">
+        <button class="icon-btn" onclick="document.getElementById('fileInput').click()" title="Attach file">📎</button>
+        <input type="file" id="fileInput" multiple accept="image/*,.pdf" onchange="handleFiles(this.files)" />
+      </div>
+      <textarea id="input" rows="1" placeholder="Ask about any merchant..."
+        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="icon-btn" id="pttBtn" title="Hold to speak"
+        onmousedown="startPTT()" onmouseup="stopPTT()"
+        ontouchstart="startPTT()" ontouchend="stopPTT()">🎤</button>
+      <button id="sendBtn" onclick="sendMessage()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+    <div id="voiceStatus"></div>
+  </div>
+
+</div>
+
+<script>
+  // Backend URL
+  const BACKEND = 'https://seacap-leads-production-a624.up.railway.app';
+  const API_URL        = BACKEND + "/ask";
+  const TRANSCRIBE_URL = BACKEND + "/transcribe";
+  const SPEAK_URL      = BACKEND + "/speak";
+  const UPLOAD_URL     = BACKEND + "/upload";
+  const USER_NAME      = "Adam";
+
+  let isOpen      = false;
+  let isMaximized = false;
+  let isLoading   = false;
+  let voiceMode   = false;
+  let currentSource = null;
+  let mediaRecorder = null;
+  let audioChunks   = [];
+  let pttRecorder   = null;
+  let pttChunks     = [];
+  let pttBusy       = false;
+  let attachedFiles = []; // {name, path}
+
+  // ── AudioContext ──
+  let _audioCtx = null;
+  function getCtx() {
+    if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (_audioCtx.state === 'suspended') _audioCtx.resume();
+    return _audioCtx;
+  }
+  document.body.addEventListener('click', () => getCtx(), { once: true });
+
+  // ── Window open/close ──
+  function toggleWindow() {
+    if (isMaximized) {
+      // If maximized, first go back to widget mode
+      isMaximized = false;
+      document.getElementById('window').classList.remove('maximized');
+      document.getElementById('maxBtn').textContent = '⤢';
+      return;
+    }
+    isOpen = !isOpen;
+    document.getElementById('window').classList.toggle('open', isOpen);
+    // Update launcher icon
+    const launcher = document.getElementById('launcher');
+    launcher.innerHTML = isOpen
+      ? '<svg viewBox="0 0 24 24" fill="white" width="22" height="22"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="white" width="26" height="26"><path d="M20 2H4C2.9 2 2 2.9 2 4v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>';
+    if (isOpen) document.getElementById('input').focus();
+  }
+
+  function toggleMax() {
+    isMaximized = !isMaximized;
+    document.getElementById('window').classList.toggle('maximized', isMaximized);
+    document.getElementById('maxBtn').textContent = isMaximized ? '⤡' : '⤢';
+  }
+
+  // ── Auto open on load ──
+  window.addEventListener('load', () => setTimeout(() => toggleWindow(), 300));
+
+  // ── Helpers ──
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+  }
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  }
+  function prefill(el) {
+    document.getElementById('input').value = el.textContent;
+    autoResize(document.getElementById('input'));
+    document.getElementById('input').focus();
+  }
+  function setStatus(text) {
+    const s = document.getElementById('voiceStatus');
+    s.innerHTML = text ? `<span>${text}</span>` : '';
+  }
+
+  // ── File attachments ──
+  async function handleFiles(files) {
+    for (const file of files) {
+      try {
+        const fd = new FormData();
+        fd.append('file', file, file.name);
+        const res  = await fetch(UPLOAD_URL, { method: 'POST', body: fd });
+        const data = await res.json();
+        attachedFiles.push({ name: file.name, path: data.path });
+        renderAttachments();
+      } catch(e) {
+        console.error('Upload failed:', e);
+      }
+    }
+    document.getElementById('fileInput').value = '';
+  }
+
+  function renderAttachments() {
+    const el = document.getElementById('attachments');
+    el.innerHTML = '';
+    attachedFiles.forEach((f, i) => {
+      const chip = document.createElement('div');
+      chip.className = 'attach-chip';
+      chip.innerHTML = `📄 ${f.name} <span class="remove" onclick="removeAttachment(${i})">×</span>`;
+      el.appendChild(chip);
+    });
+  }
+
+  function removeAttachment(i) {
+    attachedFiles.splice(i, 1);
+    renderAttachments();
+  }
+
+  // drag & drop on chat
+  const chatEl = document.getElementById('chat');
+  chatEl.addEventListener('dragover', e => { e.preventDefault(); chatEl.style.outline = '2px dashed var(--accent)'; });
+  chatEl.addEventListener('dragleave', () => { chatEl.style.outline = ''; });
+  chatEl.addEventListener('drop', e => {
+    e.preventDefault(); chatEl.style.outline = '';
+    if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+  });
+
+  // ── Markdown renderer ──
+  function renderMarkdown(text) {
+    return text
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g,'<em>$1</em>')
+      .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+      .replace(/^## (.+)$/gm,'<h3>$1</h3>')
+      .replace(/^- (.+)$/gm,'<li>$1</li>')
+      .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+      .replace(/\n\n/g,'</p><p>')
+      .replace(/\n/g,'<br>');
+  }
+
+  // ── Parse download URLs from answer ──
+  function extractDownloads(text) {
+    const re = /\/download\?path=[^\s"')]+/g;
+    return [...text.matchAll(re)].map(m => m[0]);
+  }
+
+  // ── TTS ──
+  async function speak(text) {
+    if (currentSource) { try { currentSource.stop(); } catch(_){} currentSource = null; }
+    try {
+      const res = await fetch(SPEAK_URL, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ text, voice: 'alloy' }),
+      });
+      if (!res.ok) throw new Error(res.status);
+      const buf     = await res.arrayBuffer();
+      const ctx     = getCtx();
+      const decoded = await ctx.decodeAudioData(buf.slice(0));
+      const src     = ctx.createBufferSource();
+      src.buffer    = decoded;
+      src.connect(ctx.destination);
+      return new Promise(resolve => {
+        src.onended = () => { currentSource = null; resolve(); };
+        src.start(0); currentSource = src;
+      });
+    } catch(e) { console.error('TTS error:', e); }
+  }
+
+  // ── Add message ──
+  function addMessage(role, text, meta = null) {
+    document.getElementById('empty')?.remove();
+    const chat = document.getElementById('chat');
+    const msg  = document.createElement('div');
+    msg.className = `msg ${role}`;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    if (role === 'agent') {
+      bubble.innerHTML = `<p>${renderMarkdown(text)}</p>`;
+    } else {
+      bubble.textContent = text;
+    }
+    msg.appendChild(bubble);
+
+    if (meta) {
+      const src  = (meta.source || '').toLowerCase();
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'meta';
+
+      const tag = document.createElement('span');
+      tag.className = 'tag ' + (src === 'error' || src === 'timeout' ? 'error' : src === 'direct' ? 'direct' : 'agent');
+      tag.textContent = meta.source || 'Agent';
+      metaDiv.appendChild(tag);
+
+      if (meta.tools?.length) {
+        const t = document.createElement('span');
+        t.style.cssText = 'color:var(--text-muted);font-size:10px';
+        t.textContent = [...new Set(meta.tools)].join(' → ');
+        metaDiv.appendChild(t);
+      }
+      meta.merchants?.forEach(m => {
+        const mt = document.createElement('span');
+        mt.className = 'merchant-tag';
+        mt.textContent = m;
+        metaDiv.appendChild(mt);
+      });
+
+      const spk = document.createElement('button');
+      spk.className = 'speak-btn'; spk.textContent = '🔊';
+      spk.onclick = () => { getCtx(); speak(text); };
+      metaDiv.appendChild(spk);
+      msg.appendChild(metaDiv);
+
+      // Download buttons
+      const downloads = extractDownloads(text);
+      downloads.forEach(url => {
+        const a = document.createElement('a');
+        a.className = 'download-btn';
+        a.href = url; a.download = '';
+        const fname = url.split('/').pop().split('?')[0];
+        a.innerHTML = `⬇ Download ${fname}`;
+        msg.appendChild(a);
+      });
+
+      // Follow-up chips
+      if (meta.followUps?.length) {
+        const fu = document.createElement('div');
+        fu.className = 'followups';
+        meta.followUps.forEach(q => {
+          const chip = document.createElement('div');
+          chip.className = 'followup-chip';
+          chip.textContent = q;
+          chip.onclick = () => {
+            document.getElementById('input').value = q;
+            autoResize(document.getElementById('input'));
+            sendMessage(voiceMode);
+          };
+          fu.appendChild(chip);
+        });
+        msg.appendChild(fu);
+      }
+    }
+
+    chat.appendChild(msg);
+    chat.scrollTop = chat.scrollHeight;
+    return msg;
+  }
+
+  function addTyping() {
+    const chat = document.getElementById('chat');
+    const msg  = document.createElement('div');
+    msg.className = 'msg agent typing'; msg.id = 'typing';
+    msg.innerHTML = `<div class="bubble"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+    chat.appendChild(msg); chat.scrollTop = chat.scrollHeight;
+  }
+  function removeTyping() { document.getElementById('typing')?.remove(); }
+
+  // ── Send ──
+  async function sendMessage(playVoice = false) {
+    if (isLoading) return;
+    getCtx();
+
+    const inp      = document.getElementById('input');
+    let question   = inp.value.trim();
+    if (!question && !attachedFiles.length) return;
+
+    // Append attached file paths to question
+    if (attachedFiles.length) {
+      const paths = attachedFiles.map(f => f.path).join(', ');
+      question = question ? `${question}\n\nAttached files: ${paths}` : `Attached files: ${paths}`;
+      attachedFiles = []; renderAttachments();
+    }
+
+    inp.value = ''; inp.style.height = 'auto';
+    addMessage('user', question);
+    isLoading = true;
+    document.getElementById('sendBtn').disabled = true;
+    addTyping();
+
+    try {
+      const res  = await fetch(API_URL, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ question, user_name: USER_NAME }),
+      });
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+
+      removeTyping();
+      const speakPromise = (playVoice || voiceMode) ? speak(data.answer) : null;
+      addMessage('agent', data.answer, {
+        source: data.source, tools: data.tools_used,
+        merchants: data.merchants_found, followUps: data.follow_ups,
+      });
+      if (speakPromise) { setStatus('Speaking...'); await speakPromise; setStatus(''); }
+
+    } catch(e) {
+      removeTyping();
+      addMessage('agent', 'Could not reach the backend.', { source: 'Error', tools: [], merchants: [] });
+    }
+
+    isLoading = false;
+    document.getElementById('sendBtn').disabled = false;
+    if (voiceMode) listenLoop(); else inp.focus();
+  }
+
+  // ── PTT ──
+  function getSupportedMime() {
+    for (const t of ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'])
+      if (MediaRecorder.isTypeSupported(t)) return t;
+    return '';
+  }
+
+  async function startPTT() {
+    if (pttBusy || isLoading || voiceMode) return;
+    getCtx();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true }});
+      const mime   = getSupportedMime();
+      pttChunks    = [];
+      pttRecorder  = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+      pttRecorder.ondataavailable = e => { if (e.data.size > 0) pttChunks.push(e.data); };
+      pttRecorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(pttChunks, { type: pttRecorder.mimeType });
+        if (blob.size < 4000) { pttBusy = false; return; }
+        pttBusy = true;
+        try {
+          const fd = new FormData(); fd.append('audio', blob, 'ptt.webm');
+          const tr = await fetch(TRANSCRIBE_URL, { method: 'POST', body: fd });
+          const td = await tr.json();
+          if (!td.text?.trim()) { pttBusy = false; return; }
+          addMessage('user', td.text);
+          isLoading = true; document.getElementById('sendBtn').disabled = true; addTyping();
+          const ar = await fetch(API_URL, {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ question: td.text, user_name: USER_NAME }),
+          });
+          const ad = await ar.json();
+          removeTyping();
+          const sp = speak(ad.answer);
+          addMessage('agent', ad.answer, { source: ad.source, tools: ad.tools_used, merchants: ad.merchants_found, followUps: ad.follow_ups });
+          setStatus('Speaking...'); await sp; setStatus('');
+        } catch(e) { removeTyping(); }
+        isLoading = false; document.getElementById('sendBtn').disabled = false; pttBusy = false;
+      };
+      pttRecorder.start();
+      document.getElementById('pttBtn').classList.add('recording');
+      document.getElementById('pttBtn').textContent = '🔴';
+    } catch(e) { alert('Microphone access denied.'); }
+  }
+
+  function stopPTT() {
+    if (pttRecorder && pttRecorder.state !== 'inactive') pttRecorder.stop();
+    document.getElementById('pttBtn').classList.remove('recording');
+    document.getElementById('pttBtn').textContent = '🎤';
+  }
+
+  // ── Pending Panel ──
+  let pendingOpen = false;
+
+  async function loadPending() {
+    document.getElementById('pendingRefresh').textContent = '↻ Loading...';
+    try {
+      const res  = await fetch(BACKEND + '/pending');
+      const data = await res.json();
+      const p    = data.pending || {};
+      let total  = 0;
+      for (let i = 1; i <= 4; i++) {
+        const val = p[`Pending ${i}`] ?? '—';
+        document.getElementById(`pc${i}`).textContent = val === -1 ? 'err' : val;
+        document.getElementById(`ab${i}`).disabled    = (val <= 0);
+        if (typeof val === 'number' && val > 0) total += val;
+      }
+      const btn = document.getElementById('pendingBtn');
+      if (total > 0) {
+        btn.style.display = 'flex';
+        btn.innerHTML = `Pending leads <span class="badge">${total}</span>`;
+      } else {
+        btn.style.display = 'none';
+        btn.innerHTML = '';
+      }
+    } catch(e) {
+      console.warn('Pending fetch failed', e);
+    }
+    document.getElementById('pendingRefresh').textContent = '↻ Refresh counts';
+  }
+
+  function togglePendingPanel() {
+    pendingOpen = !pendingOpen;
+    document.getElementById('pendingPanel').classList.toggle('open', pendingOpen);
+    if (pendingOpen) loadPending();
+  }
+
+  async function approvePending(n) {
+    const btn = document.getElementById(`ab${n}`);
+    btn.disabled = true;
+    btn.textContent = 'Approving...';
+    try {
+      const res  = await fetch(BACKEND + '/approve-pending', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ list_num: n }),
+      });
+      const data = await res.json();
+      btn.textContent = `Done (${data.promoted})`;
+      setTimeout(() => { btn.textContent = 'Approve'; loadPending(); }, 2000);
+    } catch(e) {
+      btn.textContent = 'Error';
+      setTimeout(() => { btn.textContent = 'Approve'; btn.disabled = false; }, 2000);
+    }
+  }
+
+  // Poll pending counts every 60s when page is open
+  window.addEventListener('load', () => setTimeout(loadPending, 1500));
+  setInterval(loadPending, 60000);
+
+  // ── Voice Mode ──
+  async function toggleVoiceMode() {
+    getCtx();
+    if (voiceMode) {
+      voiceMode = false;
+      document.getElementById('voiceBtn').classList.remove('active');
+      document.getElementById('voiceBtn').textContent = '🎙';
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+      setStatus('');
+    } else {
+      try {
+        await navigator.mediaDevices.getUserMedia({ audio: true }).then(s => s.getTracks().forEach(t => t.stop()));
+        voiceMode = true;
+        document.getElementById('voiceBtn').classList.add('active');
+        document.getElementById('voiceBtn').textContent = '⏹';
+        listenLoop();
+      } catch(e) { alert('Microphone access denied.'); }
+    }
+  }
+
+  async function listenLoop() {
+    if (!voiceMode || isLoading) return;
+    setStatus('Listening...');
+    try {
+      const stream  = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true }
+      });
+      const mime    = getSupportedMime();
+      audioChunks   = [];
+      mediaRecorder = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+      mediaRecorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (!voiceMode) return;
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
+        if (blob.size < 5000) { if (voiceMode) listenLoop(); return; }
+        setStatus('Thinking...');
+        try {
+          const fd  = new FormData(); fd.append('audio', blob, 'voice.webm');
+          const res = await fetch(TRANSCRIBE_URL, { method: 'POST', body: fd });
+          const d   = await res.json();
+          if (d.text?.trim().length > 1) {
+            document.getElementById('input').value = d.text;
+            await sendMessage(true);
+          } else { if (voiceMode) listenLoop(); }
+        } catch(e) { if (voiceMode) listenLoop(); }
+      };
+      mediaRecorder.start();
+      const ctx2    = getCtx();
+      const analyser = ctx2.createAnalyser();
+      const src2    = ctx2.createMediaStreamSource(stream);
+      src2.connect(analyser); analyser.fftSize = 512;
+      const data    = new Uint8Array(analyser.frequencyBinCount);
+      let silenceMs = 0, started = false;
+      const check = () => {
+        if (!voiceMode || !mediaRecorder || mediaRecorder.state === 'inactive') return;
+        analyser.getByteFrequencyData(data);
+        const avg = data.reduce((a,b)=>a+b,0) / data.length;
+        if (avg > 8) { started = true; silenceMs = 0; }
+        else if (started) silenceMs += 80;
+        if (started && silenceMs >= 1500) { mediaRecorder.stop(); return; }
+        setTimeout(check, 80);
+      };
+      setTimeout(check, 500);
+      setTimeout(() => { if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop(); }, 15000);
+    } catch(e) {
+      setStatus(''); voiceMode = false;
+      document.getElementById('voiceBtn').classList.remove('active');
+      document.getElementById('voiceBtn').textContent = '🎙';
+    }
+  }
+</script>
+</body>
+</html>
