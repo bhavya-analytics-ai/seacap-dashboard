@@ -524,8 +524,9 @@
 </div>
 
 <script>
-  // Backend URL
-  const BACKEND = 'https://seacap-leads-production-a624.up.railway.app';
+  // Backend URL — defaults to Railway, but saved URL from localStorage takes priority
+  const _saved = localStorage.getItem('seacap_backend_url');
+  const BACKEND = _saved ? _saved : 'https://seacap-leads-production-a624.up.railway.app';
   const API_URL        = BACKEND + "/ask";
   const TRANSCRIBE_URL = BACKEND + "/transcribe";
   const SPEAK_URL      = BACKEND + "/speak";
