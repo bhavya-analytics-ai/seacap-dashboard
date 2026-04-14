@@ -76,6 +76,9 @@
       border-radius: 0;
       border: none;
     }
+    #launcher.hidden {
+      display: none;
+    }
 
     /* ── HEADER ── */
     .w-header {
@@ -573,6 +576,7 @@
     isMaximized = !isMaximized;
     document.getElementById('window').classList.toggle('maximized', isMaximized);
     document.getElementById('maxBtn').textContent = isMaximized ? '⤡' : '⤢';
+    document.getElementById('launcher').classList.toggle('hidden', isMaximized);
   }
 
   // ── Auto open on load ──
