@@ -461,6 +461,22 @@
   </svg>
 </div>
 
+<!-- PIN Modal -->
+<div id="pinModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2000; align-items:center; justify-content:center;">
+  <div style="background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:32px 28px; width:300px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.5);">
+    <div style="font-size:28px; margin-bottom:8px;">🔒</div>
+    <div style="font-family:'Cormorant Garamond',serif; font-size:18px; color:#fff; margin-bottom:4px;">Admin Access</div>
+    <div style="font-size:12px; color:var(--text-dim); margin-bottom:20px;">Enter your PIN to connect to Adam's machine</div>
+    <input id="pinInput" type="password" maxlength="8" placeholder="Enter PIN"
+      style="width:100%; padding:12px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; color:#fff; font-size:18px; text-align:center; letter-spacing:4px; outline:none; box-sizing:border-box;"
+      onkeydown="if(event.key==='Enter') submitPin()" />
+    <div id="pinError" style="color:#ef4444; font-size:12px; margin-top:8px; min-height:16px;"></div>
+    <div id="pinStatus" style="color:var(--text-dim); font-size:12px; margin-top:4px; min-height:16px;"></div>
+    <button onclick="submitPin()" style="margin-top:16px; width:100%; padding:12px; background:var(--accent); border:none; border-radius:8px; color:#fff; font-size:14px; cursor:pointer; font-weight:600;">Unlock</button>
+    <button onclick="closePinModal()" style="margin-top:8px; width:100%; padding:10px; background:transparent; border:1px solid var(--border); border-radius:8px; color:var(--text-dim); font-size:13px; cursor:pointer;">Cancel</button>
+  </div>
+</div>
+
 <!-- Chat window -->
 <div id="window">
 
@@ -478,6 +494,7 @@
       <span>Online</span>
     </div>
     <div class="w-controls">
+      <button class="w-btn" id="lockBtn"  onclick="handleLock()"      title="Admin Access">🔒</button>
       <button class="w-btn" id="voiceBtn" onclick="toggleVoiceMode()" title="Voice Mode">🎙</button>
       <button class="w-btn" id="maxBtn"   onclick="toggleMax()"       title="Maximize">⤢</button>
       <button class="w-btn"               onclick="toggleWindow()"    title="Minimize">—</button>
@@ -525,12 +542,21 @@
 
 <script>
   // Backend URL — defaults to Railway, but saved URL from localStorage takes priority
+  const RAILWAY_URL = 'https://seacap-leads-production-a624.up.railway.app';
   const _saved = localStorage.getItem('seacap_backend_url');
-  const BACKEND = _saved ? _saved : 'https://seacap-leads-production-a624.up.railway.app';
-  const API_URL        = BACKEND + "/ask";
-  const TRANSCRIBE_URL = BACKEND + "/transcribe";
-  const SPEAK_URL      = BACKEND + "/speak";
-  const UPLOAD_URL     = BACKEND + "/upload";
+  let BACKEND        = _saved ? _saved : RAILWAY_URL;
+  let API_URL        = BACKEND + "/ask";
+  let TRANSCRIBE_URL = BACKEND + "/transcribe";
+  let SPEAK_URL      = BACKEND + "/speak";
+  let UPLOAD_URL     = BACKEND + "/upload";
+
+  function setBackend(url) {
+    BACKEND        = url;
+    API_URL        = url + "/ask";
+    TRANSCRIBE_URL = url + "/transcribe";
+    SPEAK_URL      = url + "/speak";
+    UPLOAD_URL     = url + "/upload";
+  }
   const USER_NAME      = "Adam";
 
   let isOpen      = false;
@@ -579,6 +605,75 @@
     document.getElementById('maxBtn').textContent = isMaximized ? '⤡' : '⤢';
     document.getElementById('launcher').classList.toggle('hidden', isMaximized);
   }
+
+  // ── Lock / PIN ──
+  function updateLockBtn() {
+    const btn = document.getElementById('lockBtn');
+    const isLocal = BACKEND !== RAILWAY_URL;
+    btn.textContent = isLocal ? '🔓' : '🔒';
+    btn.style.color = isLocal ? '#22c55e' : '';
+  }
+
+  function handleLock() {
+    const isLocal = BACKEND !== RAILWAY_URL;
+    if (isLocal) {
+      if (confirm('Switch back to Railway mode? You will lose access to Aspire files.')) {
+        localStorage.removeItem('seacap_backend_url');
+        setBackend(RAILWAY_URL);
+        updateLockBtn();
+      }
+    } else {
+      openPinModal();
+    }
+  }
+
+  function openPinModal() {
+    const m = document.getElementById('pinModal');
+    m.style.display = 'flex';
+    document.getElementById('pinInput').value = '';
+    document.getElementById('pinError').textContent = '';
+    document.getElementById('pinStatus').textContent = '';
+    setTimeout(() => document.getElementById('pinInput').focus(), 100);
+  }
+
+  function closePinModal() {
+    document.getElementById('pinModal').style.display = 'none';
+  }
+
+  async function submitPin() {
+    const pin = document.getElementById('pinInput').value.trim();
+    if (!pin) return;
+    document.getElementById('pinError').textContent = '';
+    document.getElementById('pinStatus').textContent = 'Connecting...';
+    try {
+      const res  = await fetch(RAILWAY_URL + '/verify-pin', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({pin}),
+      });
+      const data = await res.json();
+      if (data.ok && data.tunnel_url) {
+        localStorage.setItem('seacap_backend_url', data.tunnel_url);
+        setBackend(data.tunnel_url);
+        updateLockBtn();
+        closePinModal();
+      } else if (data.ok && !data.tunnel_url) {
+        document.getElementById('pinStatus').textContent = '';
+        document.getElementById('pinError').textContent = "Adam's computer is offline.";
+      } else {
+        document.getElementById('pinStatus').textContent = '';
+        document.getElementById('pinError').textContent = 'Wrong PIN.';
+        document.getElementById('pinInput').value = '';
+        document.getElementById('pinInput').focus();
+      }
+    } catch(e) {
+      document.getElementById('pinStatus').textContent = '';
+      document.getElementById('pinError').textContent = 'Could not reach server.';
+    }
+  }
+
+  // Init lock button state on load
+  window.addEventListener('load', () => { updateLockBtn(); });
 
   // ── Auto open on load ──
   window.addEventListener('load', () => setTimeout(() => toggleWindow(), 300));
